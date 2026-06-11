@@ -7,6 +7,8 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
+using WpfResxTranslator.Helpers;
 using WpfResxTranslator.Models;
 using WpfResxTranslator.ViewModels;
 
@@ -18,12 +20,17 @@ namespace WpfResxTranslator.Views;
 public partial class Step2Panel : UserControl
 {
     private readonly Step2ViewModel _vm;
+    private readonly DispatcherTimer _searchDebounceTimer;
 
     public Step2Panel(Step2ViewModel viewModel)
     {
         InitializeComponent();
         _vm = viewModel;
         DataContext = _vm;
+
+        // 搜索防抖
+        _searchDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        _searchDebounceTimer.Tick += OnSearchDebounceTick;
 
         // 模型下拉
         ModelCombo.ItemsSource = new List<ModelDisplayItem>
@@ -175,6 +182,19 @@ public partial class Step2Panel : UserControl
         RefreshLangComboBox();
     }
 
+    private void OnDataGridSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        _vm.SelectedRowIndices.Clear();
+        foreach (var item in DataGrid.SelectedItems)
+        {
+            if (item is ResxRow row)
+            {
+                var idx = _vm.Rows.IndexOf(row);
+                if (idx >= 0) _vm.SelectedRowIndices.Add(idx);
+            }
+        }
+    }
+
     private void OnRemoveLanguage(object sender, RoutedEventArgs e)
     {
         if (sender is Button btn && btn.Tag is string lang)
@@ -184,68 +204,72 @@ public partial class Step2Panel : UserControl
         }
     }
 
-    private static readonly SolidColorBrush ProjectBg = new(Color.FromRgb(0xF0, 0xF0, 0xF0));
-    private static readonly SolidColorBrush KeyBg     = new(Color.FromRgb(0xE8, 0xF4, 0xFD));
-    private static readonly SolidColorBrush CommentBg = new(Color.FromRgb(0xFF, 0xFD, 0xE7));
-    private static readonly FontFamily MonoFont       = new("Cascadia Code, Consolas");
+    // ─── 搜索（防抖 300ms）───
+
+    private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
+    {
+        // 更新水印可见性
+        SearchWatermark.Visibility = string.IsNullOrEmpty(SearchBox.Text)
+            ? Visibility.Visible : Visibility.Collapsed;
+        _searchDebounceTimer.Stop();
+        _searchDebounceTimer.Start();
+    }
+
+    private void OnSearchDebounceTick(object? sender, EventArgs e)
+    {
+        _searchDebounceTimer.Stop();
+        ApplyFilter(SearchBox.Text);
+    }
+
+    private void ApplyFilter(string searchText)
+    {
+        var view = CollectionViewSource.GetDefaultView(_vm.Rows);
+        if (view == null) return;
+
+        if (string.IsNullOrWhiteSpace(searchText))
+        {
+            view.Filter = null;
+        }
+        else
+        {
+            var s = searchText.ToLower();
+            view.Filter = row =>
+            {
+                if (row is not ResxRow r) return false;
+                return r.Key.ToLower().Contains(s)
+                    || r.ZhCN.ToLower().Contains(s)
+                    || r.Project.ToLower().Contains(s)
+                    || r.File.ToLower().Contains(s)
+                    || r.Translations.Values.Any(v => v?.ToLower().Contains(s) == true)
+                    || r.Comments.Values.Any(v => v?.ToLower().Contains(s) == true);
+            };
+        }
+        view.Refresh();
+    }
 
     private void BuildDataGridColumns()
     {
-        DataGrid.Columns.Clear();
+        DataGridHelper.BuildColumns(DataGrid, _vm.ColumnNames);
 
-        DataGrid.Columns.Add(MakeCol("Project", new Binding("Project"), 110, ProjectBg, null));
-        DataGrid.Columns.Add(MakeCol("File",    new Binding("File"),    130, ProjectBg, null));
-        DataGrid.Columns.Add(MakeCol("Key",     new Binding("Key"),     160, KeyBg,     MonoFont));
-        DataGrid.Columns.Add(MakeCol("zh-CN",   new Binding("ZhCN"),    200, null,      MonoFont));
-
-        // 冻结前 4 列
-        DataGrid.FrozenColumnCount = 4;
-
-        foreach (var colName in _vm.ColumnNames)
-        {
-            if (colName is "Project" or "File" or "Key" or "zh-CN")
-                continue;
-
-            var isComment = colName.StartsWith("Comment.");
-            var isTranslation = !isComment && colName.StartsWith(".");
-            var langCode = isComment ? colName.Substring(8) : isTranslation ? colName.Substring(1) : colName;
-
-            Binding binding = isComment
-                ? new Binding($"Comments[{langCode}]")
-                : isTranslation
-                    ? new Binding($"Translations[{langCode}]")
-                    : new Binding(colName);
-
-            var bg = isComment ? CommentBg : null;
-            var font = isTranslation ? MonoFont : null;
-            DataGrid.Columns.Add(MakeCol(colName, binding, 160, bg, font));
-        }
-    }
-
-    private static DataGridTextColumn MakeCol(string header, Binding binding, double minWidth,
-                                              SolidColorBrush? bg, FontFamily? font)
-    {
-        var col = new DataGridTextColumn
-        {
-            Header = header,
-            IsReadOnly = true,
-            MinWidth = minWidth,
-            Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
-            Binding = binding
-        };
-        if (bg != null)
-        {
-            var cellStyle = new Style(typeof(DataGridCell));
-            cellStyle.Setters.Add(new Setter(DataGridCell.BackgroundProperty, bg));
-            cellStyle.Setters.Add(new Setter(DataGridCell.BorderThicknessProperty, new Thickness(0)));
-            col.CellStyle = cellStyle;
-        }
-        var elemStyle = new Style(typeof(TextBlock));
-        if (font != null)
-            elemStyle.Setters.Add(new Setter(TextBlock.FontFamilyProperty, font));
-        elemStyle.Setters.Add(new Setter(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center));
-        col.ElementStyle = elemStyle;
-        return col;
+        // 添加列头右键菜单（筛选 + 一键应用首行值）
+        ColumnHeaderContextMenuHelper.Attach(
+            DataGrid,
+            _vm.Rows,
+            applyFirstRow: (colName, firstVal) =>
+            {
+                if (colName == "Project")
+                {
+                    foreach (var row in _vm.Rows) row.Project = firstVal;
+                }
+                else if (colName == "File")
+                {
+                    foreach (var row in _vm.Rows) row.File = firstVal;
+                }
+                DataGrid.Items.Refresh();
+                System.Windows.MessageBox.Show($"已将首行值 '{firstVal}' 应用到所有行的 {colName} 列", "提示");
+            },
+            onFilterApplied: null
+        );
     }
 }
 

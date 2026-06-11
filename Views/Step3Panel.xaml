@@ -63,46 +63,48 @@
             </DockPanel>
         </Border>
 
-        <!-- 数据表（可编辑） -->
-        <DataGrid x:Name="DataGrid"
-                  ItemsSource="{Binding Rows}"
-                  AutoGenerateColumns="False"
-                  CanUserAddRows="False" CanUserDeleteRows="False"
-                  IsReadOnly="False"
-                  SelectionMode="Extended"
-                  GridLinesVisibility="Horizontal"
-                  HeadersVisibility="Column"
-                  BorderBrush="{StaticResource BorderBrush}"
-                  BorderThickness="1" Background="White"
-                  AlternatingRowBackground="{StaticResource ZebraRowBrush}"
-                  LoadingRow="OnLoadingRow"
-                  UnloadingRow="OnUnloadingRow">
-            <DataGrid.ContextMenu>
-                <ContextMenu>
-                    <MenuItem Header="编辑" Click="OnCtxEdit">
-                        <MenuItem.Icon>
-                            <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="12"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="清空" Click="OnCtxClear">
-                        <MenuItem.Icon>
-                            <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="12"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <Separator/>
-                    <MenuItem Header="标记为已校对" Click="OnCtxMarkReviewed">
-                        <MenuItem.Icon>
-                            <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="12"
-                                       Foreground="{StaticResource SuccessBrush}"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="查看原文" Click="OnCtxViewSource">
-                        <MenuItem.Icon>
-                            <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="12"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                </ContextMenu>
-            </DataGrid.ContextMenu>
-        </DataGrid>
+        <!-- 数据表（可编辑，圆角容器 + 阴影） -->
+        <Border Style="{StaticResource TableContainerBorder}">
+            <DataGrid x:Name="DataGrid"
+                      ItemsSource="{Binding Rows}"
+                      AutoGenerateColumns="False"
+                      CanUserAddRows="False" CanUserDeleteRows="False"
+                      IsReadOnly="False"
+                      SelectionMode="Extended"
+                      GridLinesVisibility="Horizontal"
+                      HeadersVisibility="Column"
+                      BorderThickness="0"
+                      Background="White"
+                      AlternatingRowBackground="{StaticResource ZebraRowBrush}"
+                      LoadingRow="OnLoadingRow"
+                      UnloadingRow="OnUnloadingRow">
+                <DataGrid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="编辑" Click="OnCtxEdit">
+                            <MenuItem.Icon>
+                                <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="12"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="清空" Click="OnCtxClear">
+                            <MenuItem.Icon>
+                                <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="12"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <Separator/>
+                        <MenuItem Header="标记为已校对" Click="OnCtxMarkReviewed">
+                            <MenuItem.Icon>
+                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                           Foreground="{StaticResource SuccessBrush}"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="查看原文" Click="OnCtxViewSource">
+                            <MenuItem.Icon>
+                                <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="12"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+                    </ContextMenu>
+                </DataGrid.ContextMenu>
+            </DataGrid>
+        </Border>
     </DockPanel>
 </UserControl>

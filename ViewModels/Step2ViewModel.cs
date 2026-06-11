@@ -23,6 +23,9 @@ public partial class Step2ViewModel : ObservableObject
     public List<string> LanguageColumns { get; set; } = new();
     public List<string> TargetLanguages { get; set; } = new();
 
+    /// <summary>当前选中的行集合（由 View 层通过 SelectionChanged 同步）。</summary>
+    public HashSet<int> SelectedRowIndices { get; } = new();
+
     [ObservableProperty] private string _selectedModel = "DeepSeek-V4-flash";
     [ObservableProperty] private string _apiKey = string.Empty;
     [ObservableProperty] private string _endpoint = string.Empty;
@@ -146,8 +149,17 @@ public partial class Step2ViewModel : ObservableObject
         var progressDialog = new TranslationProgressDialog(progressVM);
         progressDialog.Show();
 
-        var rowsToTranslate = TranslateAll ? Rows.ToList() :
-            Rows.Where((_, i) => false).ToList();
+        var rowsToTranslate = TranslateAll
+            ? Rows.ToList()
+            : Rows.Where((_, i) => SelectedRowIndices.Contains(i)).ToList();
+
+        if (rowsToTranslate.Count == 0)
+        {
+            System.Windows.MessageBox.Show("没有需要翻译的行", "提示",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            IsTranslating = false;
+            return;
+        }
 
         var total = rowsToTranslate.Count * TargetLanguages.Count;
         progressVM.Total = total;

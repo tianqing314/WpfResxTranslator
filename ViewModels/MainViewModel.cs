@@ -18,6 +18,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _isSettingsOpen;
     [ObservableProperty] private bool _isGlobalLoading;
     [ObservableProperty] private string _loadingText = "正在加载...";
+    [ObservableProperty] private string _statusMessage = string.Empty;
 
     public ObservableCollection<ResxRow> Rows { get; } = new();
     public List<string> ColumnNames { get; } = new() { "Project", "File", "Key", "zh-CN" };
@@ -114,7 +115,7 @@ public partial class MainViewModel : ObservableObject
         var cmd = UndoStack.Pop();
         RedoStack.Push(cmd);
         Step1VM.ApplyUndoRedo(cmd, isUndo: true);
-        System.Windows.MessageBox.Show("已撤销", "提示");
+        ShowTransientStatus("已撤销");
     }
 
     public void HandleRedo()
@@ -123,7 +124,20 @@ public partial class MainViewModel : ObservableObject
         var cmd = RedoStack.Pop();
         UndoStack.Push(cmd);
         Step1VM.ApplyUndoRedo(cmd, isUndo: false);
-        System.Windows.MessageBox.Show("已重做", "提示");
+        ShowTransientStatus("已重做");
+    }
+
+    private void ShowTransientStatus(string message)
+    {
+        StatusMessage = message;
+        // 2 秒后自动清除
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        timer.Tick += (_, _) =>
+        {
+            StatusMessage = string.Empty;
+            timer.Stop();
+        };
+        timer.Start();
     }
 
     public void HandleEscape() { }

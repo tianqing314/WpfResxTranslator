@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using WpfResxTranslator.Models;
 
 namespace WpfResxTranslator.Views;
@@ -24,6 +25,13 @@ public partial class AddColumnDialog : Window
             LangList.SelectedIndex = 0;
 
         UpdatePreview();
+    }
+
+    // ─── 拖动标题栏移动窗口 ───
+    private void OnHeaderMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.LeftButton == MouseButtonState.Pressed)
+            DragMove();
     }
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e) => UpdatePreview();

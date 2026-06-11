@@ -1,0 +1,13 @@
+  正在确定要还原的项目…
+  所有项目均是最新的，无法还原。
+g:\UIDemo\UI-D4P\ResxTranslator\Helpers\DataGridHelper.cs(118,36): error CS0117: “Border”未包含“ChildProperty”的定义 [g:\UIDemo\UI-D4P\ResxTranslator\WpfResxTranslator_bzgfkunc_wpftmp.csproj]
+
+生成失败。
+
+g:\UIDemo\UI-D4P\ResxTranslator\Helpers\DataGridHelper.cs(118,36): error CS0117: “Border”未包含“ChildProperty”的定义 [g:\UIDemo\UI-D4P\ResxTranslator\WpfResxTranslator_bzgfkunc_wpftmp.csproj]
+    0 个警告
+    1 个错误
+
+已用时间 00:00:04.49
+
+有可用的工作负载更新。有关详细信息，请运行 `dotnet workload list`。

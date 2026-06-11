@@ -1,3 +1,5 @@
+using System;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -20,6 +22,7 @@ public class DeepSeekTranslationService : ITranslationService
         string targetLang, string modelName, string apiKey, string endpoint,
         CancellationToken ct = default)
     {
+        const int maxRetries = 3;
         var targetLangName = LanguageDefinitions.GetNameByCode(targetLang);
         var requestBody = new
         {
@@ -32,22 +35,51 @@ public class DeepSeekTranslationService : ITranslationService
             temperature = 0.3
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{endpoint}/chat/completions");
-        request.Headers.Add("Authorization", $"Bearer {apiKey}");
-        request.Content = JsonContent.Create(requestBody);
+        for (int attempt = 0; attempt <= maxRetries; attempt++)
+        {
+            ct.ThrowIfCancellationRequested();
 
-        using var response = await _httpClient.SendAsync(request, ct);
-        response.EnsureSuccessStatusCode();
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, $"{endpoint}/chat/completions");
+                request.Headers.Add("Authorization", $"Bearer {apiKey}");
+                request.Content = JsonContent.Create(requestBody);
 
-        var json = await response.Content.ReadAsStringAsync(ct);
-        using var doc = JsonDocument.Parse(json);
-        var result = doc.RootElement
-            .GetProperty("choices")[0]
-            .GetProperty("message")
-            .GetProperty("content")
-            .GetString() ?? string.Empty;
+                using var response = await _httpClient.SendAsync(request, ct);
 
-        return result.Trim();
+                // 对可重试的状态码进行重试
+                if (response.StatusCode is HttpStatusCode.TooManyRequests
+                    or HttpStatusCode.ServiceUnavailable
+                    or HttpStatusCode.GatewayTimeout
+                    or HttpStatusCode.RequestTimeout)
+                {
+                    if (attempt < maxRetries)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, attempt + 1)), ct);
+                        continue;
+                    }
+                }
+
+                response.EnsureSuccessStatusCode();
+
+                var json = await response.Content.ReadAsStringAsync(ct);
+                using var doc = JsonDocument.Parse(json);
+                var result = doc.RootElement
+                    .GetProperty("choices")[0]
+                    .GetProperty("message")
+                    .GetProperty("content")
+                    .GetString() ?? string.Empty;
+
+                return result.Trim();
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (HttpRequestException) when (attempt < maxRetries)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, attempt + 1)), ct);
+            }
+        }
+
+        throw new InvalidOperationException("翻译请求在多次重试后仍然失败");
     }
 
     public async Task<bool> TestConnectionAsync(string apiKey, string endpoint,

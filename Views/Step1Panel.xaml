@@ -6,7 +6,7 @@
     <UserControl.Resources>
         <cv:BoolToVisibilityConverter x:Key="BoolToVis"/>
 
-        <!-- 卡片样式（鼠标悬停时上抬阴影） -->
+        <!-- 卡片样式（鼠标悬停时上抬 translateY(-2px) + 阴影过渡，HTML 对齐） -->
         <Style x:Key="ActionCardStyle" TargetType="Border">
             <Setter Property="Width" Value="420"/>
             <Setter Property="Background" Value="White"/>
@@ -15,16 +15,26 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="24"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="RenderTransform">
+                <Setter.Value>
+                    <TranslateTransform Y="0"/>
+                </Setter.Value>
+            </Setter>
             <Setter Property="Effect">
                 <Setter.Value>
-                    <DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.1" Color="Black"/>
+                    <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.08" Color="Black"/>
                 </Setter.Value>
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="RenderTransform">
+                        <Setter.Value>
+                            <TranslateTransform Y="-2"/>
+                        </Setter.Value>
+                    </Setter>
                     <Setter Property="Effect">
                         <Setter.Value>
-                            <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.18" Color="Black"/>
+                            <DropShadowEffect BlurRadius="20" ShadowDepth="6" Opacity="0.12" Color="Black"/>
                         </Setter.Value>
                     </Setter>
                 </Trigger>
@@ -198,46 +208,54 @@
                                    VerticalAlignment="Center"
                                    Margin="10,0,0,0"/>
 
-                        <!-- 搜索框 -->
+                        <!-- 搜索框（带图标 + 水印提示） -->
                         <Border Margin="10,0"
-                                MaxWidth="320"
-                                Background="White"
-                                CornerRadius="4"
-                                BorderBrush="{StaticResource BorderBrush}"
-                                BorderThickness="1">
+                                MinWidth="280"
+                                Style="{StaticResource SearchBoxContainer}">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Left"
                                            Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="12"
                                            VerticalAlignment="Center"
                                            Margin="8,0,4,0"
                                            Foreground="#AAAAAA"/>
-                                <TextBox x:Name="SearchBox"
-                                         Background="Transparent"
-                                         BorderThickness="0"
-                                         Padding="4,6,8,6"
-                                         VerticalContentAlignment="Center"
-                                         FontSize="13"
-                                         Foreground="{StaticResource TextPrimaryBrush}"
-                                         TextChanged="OnSearchTextChanged"/>
+                                <Grid>
+                                    <TextBox x:Name="SearchBox"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             Padding="4,6,8,6"
+                                             VerticalContentAlignment="Center"
+                                             FontSize="13"
+                                             Foreground="{StaticResource TextPrimaryBrush}"
+                                             TextChanged="OnSearchTextChanged"/>
+                                    <TextBlock x:Name="SearchWatermark"
+                                               Text="搜索 Key 或翻译值..."
+                                               FontSize="13"
+                                               Foreground="#AAAAAA"
+                                               VerticalAlignment="Center"
+                                               Margin="4,0,8,0"
+                                               IsHitTestVisible="False"
+                                               Visibility="Collapsed"/>
+                                </Grid>
                             </DockPanel>
                         </Border>
                     </DockPanel>
                 </Border>
 
-                <!-- DataGrid -->
-                <DataGrid x:Name="MainGrid" Grid.Row="2"
-                          ItemsSource="{Binding Rows}"
-                          SelectionMode="Extended"
-                          SelectionUnit="FullRow"
-                          AlternatingRowBackground="{StaticResource ZebraRowBrush}"
-                          RowHeaderWidth="0"
-                          BorderThickness="0,0,0,1"
-                          BorderBrush="{StaticResource BorderBrush}"
-                          GridLinesVisibility="Horizontal"
-                          HorizontalGridLinesBrush="#F0F0F0"
-                          VerticalGridLinesBrush="#F0F0F0"
-                          LoadingRow="OnLoadingRow"
-                          UnloadingRow="OnUnloadingRow"/>
+                <!-- DataGrid（圆角容器 + 阴影，HTML table-container 对齐） -->
+                <Border Grid.Row="2" Style="{StaticResource TableContainerBorder}">
+                    <DataGrid x:Name="MainGrid"
+                              ItemsSource="{Binding Rows}"
+                              SelectionMode="Extended"
+                              SelectionUnit="FullRow"
+                              AlternationCount="2"
+                              RowHeaderWidth="0"
+                              BorderThickness="0"
+                              GridLinesVisibility="Horizontal"
+                              HorizontalGridLinesBrush="#F0F0F0"
+                              VerticalGridLinesBrush="#F0F0F0"
+                              LoadingRow="OnLoadingRow"
+                              UnloadingRow="OnUnloadingRow"/>
+                </Border>
             </Grid>
         </Border>
 

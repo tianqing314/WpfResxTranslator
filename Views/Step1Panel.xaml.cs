@@ -2,12 +2,10 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
-using System.Windows.Media;
 using System.Windows.Threading;
-using WpfResxTranslator.Converters;
+using WpfResxTranslator.Helpers;
 using WpfResxTranslator.Models;
 using WpfResxTranslator.ViewModels;
 
@@ -17,12 +15,7 @@ public partial class Step1Panel : UserControl
 {
     private readonly Step1ViewModel _vm;
     private readonly DispatcherTimer _searchDebounceTimer;
-
-    private static readonly SolidColorBrush PrimaryBrush      = new(Color.FromRgb(0,   120, 212));
-    private static readonly SolidColorBrush GrayBgBrush       = new(Color.FromRgb(240, 240, 240));
-    private static readonly SolidColorBrush LightBlueBgBrush  = new(Color.FromRgb(232, 244, 253));
-    private static readonly SolidColorBrush LightYellowBgBrush = new(Color.FromRgb(255, 253, 231));
-    private static readonly SolidColorBrush FailedBgBrush     = new(Color.FromRgb(255, 240, 240));
+    private readonly DispatcherTimer _refreshTimer;
 
     public Step1Panel(Step1ViewModel viewModel)
     {
@@ -33,7 +26,24 @@ public partial class Step1Panel : UserControl
         _searchDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         _searchDebounceTimer.Tick += OnSearchDebounceTick;
 
-        _vm.Rows.CollectionChanged += (_, _) => UpdateViewState();
+        // 延迟刷新定时器：等 DataGrid 完全渲染后再刷新行样式
+        _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        _refreshTimer.Tick += OnRefreshTick;
+
+        _vm.Rows.CollectionChanged += (_, _) =>
+        {
+            UpdateViewState();
+            // 数据变化后延迟刷新所有可见行
+            _refreshTimer.Stop();
+            _refreshTimer.Start();
+        };
+        _vm.ColumnsChanged += () =>
+        {
+            BuildColumns();
+            MainGrid.Items.Refresh();
+            _refreshTimer.Stop();
+            _refreshTimer.Start();
+        };
         Loaded += OnLoaded;
         UpdateViewState();
     }
@@ -56,6 +66,8 @@ public partial class Step1Panel : UserControl
 
     private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
     {
+        SearchWatermark.Visibility = string.IsNullOrEmpty(SearchBox.Text)
+            ? Visibility.Visible : Visibility.Collapsed;
         _searchDebounceTimer.Stop();
         _searchDebounceTimer.Start();
     }
@@ -65,97 +77,110 @@ public partial class Step1Panel : UserControl
         _searchDebounceTimer.Stop();
         _vm.SearchText = SearchBox.Text;
         UpdateRowCount();
+        // 搜索过滤后刷新行样式
+        _refreshTimer.Stop();
+        _refreshTimer.Start();
     }
 
-    // ─── 行加载/卸载：用于设置 Cell 背景 ───
+    // ─── 延迟刷新：等待 DataGrid 完成渲染后刷新所有可见行 ───
+
+    private void OnRefreshTick(object? sender, EventArgs e)
+    {
+        _refreshTimer.Stop();
+        RefreshAllVisibleRows();
+    }
+
+    private void RefreshAllVisibleRows()
+    {
+        foreach (var item in MainGrid.ItemContainerGenerator.Items)
+        {
+            var container = MainGrid.ItemContainerGenerator.ContainerFromItem(item) as DataGridRow;
+            if (container != null && container.DataContext is ResxRow resxRow)
+            {
+                var displayIndex = GetDisplayIndex(resxRow);
+                DataGridHelper.RefreshRowCells(container, MainGrid, resxRow,
+                    container.IsSelected, container.IsMouseOver, displayIndex);
+            }
+        }
+    }
+
+    /// <summary>获取行在 CollectionView 中的实际显示序号（1-based）</summary>
+    private int GetDisplayIndex(ResxRow row)
+    {
+        var view = CollectionViewSource.GetDefaultView(_vm.Rows);
+        if (view != null)
+        {
+            int idx = 0;
+            foreach (var item in view)
+            {
+                idx++;
+                if (ReferenceEquals(item, row))
+                    return idx;
+            }
+        }
+        return _vm.Rows.IndexOf(row) + 1;
+    }
+
+    // ─── 行加载/卸载：事件驱动行样式刷新 ───
 
     private void OnLoadingRow(object sender, DataGridRowEventArgs e)
     {
         e.Row.Header = null;
         e.Row.Loaded += OnRowLoaded;
+        e.Row.MouseEnter += OnRowMouseEnter;
+        e.Row.MouseLeave += OnRowMouseLeave;
+        e.Row.Selected += OnRowSelected;
+        e.Row.Unselected += OnRowUnselected;
     }
 
     private void OnUnloadingRow(object sender, DataGridRowEventArgs e)
     {
         e.Row.Loaded -= OnRowLoaded;
+        e.Row.MouseEnter -= OnRowMouseEnter;
+        e.Row.MouseLeave -= OnRowMouseLeave;
+        e.Row.Selected -= OnRowSelected;
+        e.Row.Unselected -= OnRowUnselected;
     }
 
     private void OnRowLoaded(object sender, RoutedEventArgs e)
     {
         if (sender is not DataGridRow row || row.DataContext is not ResxRow resxRow) return;
         row.Header = null;
-
-        for (int i = 0; i < MainGrid.Columns.Count; i++)
-        {
-            var column = MainGrid.Columns[i];
-            var cell = GetCell(row, i);
-            if (cell == null) continue;
-
-            ApplyCellBackground(cell, column, resxRow, row.IsSelected, row.GetIndex() + 1);
-        }
+        var displayIndex = GetDisplayIndex(resxRow);
+        DataGridHelper.RefreshRowCells(row, MainGrid, resxRow,
+            row.IsSelected, row.IsMouseOver, displayIndex);
     }
 
-    private DataGridCell? GetCell(DataGridRow row, int columnIndex)
+    private void OnRowMouseEnter(object sender, MouseEventArgs e)
     {
-        if (columnIndex < 0 || columnIndex >= MainGrid.Columns.Count) return null;
-        var presenter = FindVisualChild<DataGridCellsPresenter>(row);
-        if (presenter == null) return null;
-        return presenter.ItemContainerGenerator.ContainerFromIndex(columnIndex) as DataGridCell;
+        if (sender is not DataGridRow row || row.DataContext is not ResxRow resxRow) return;
+        var displayIndex = GetDisplayIndex(resxRow);
+        DataGridHelper.RefreshRowCells(row, MainGrid, resxRow,
+            row.IsSelected, true, displayIndex);
     }
 
-    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    private void OnRowMouseLeave(object sender, MouseEventArgs e)
     {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is T result) return result;
-            var found = FindVisualChild<T>(child);
-            if (found != null) return found;
-        }
-        return null;
+        if (sender is not DataGridRow row || row.DataContext is not ResxRow resxRow) return;
+        var displayIndex = GetDisplayIndex(resxRow);
+        DataGridHelper.RefreshRowCells(row, MainGrid, resxRow,
+            row.IsSelected, false, displayIndex);
     }
 
-    private void ApplyCellBackground(DataGridCell cell, DataGridColumn column, ResxRow row, bool isSelected, int rowIndex)
+    private void OnRowSelected(object sender, RoutedEventArgs e)
     {
-        if (column.Header is not string header) return;
+        if (sender is not DataGridRow row || row.DataContext is not ResxRow resxRow) return;
+        var displayIndex = GetDisplayIndex(resxRow);
+        DataGridHelper.RefreshRowCells(row, MainGrid, resxRow,
+            true, row.IsMouseOver, displayIndex);
+    }
 
-        if (header == "#")
-        {
-            cell.Background = isSelected ? PrimaryBrush : GrayBgBrush;
-            if (cell.Content is TextBlock tb)
-            {
-                tb.Text = rowIndex.ToString();
-                tb.HorizontalAlignment = HorizontalAlignment.Center;
-                tb.FontSize = 12;
-                tb.Foreground = isSelected ? Brushes.White : new SolidColorBrush(Color.FromRgb(153, 153, 153));
-            }
-        }
-        else if (header == "Project" || header == "File")
-        {
-            cell.Background = GrayBgBrush;
-        }
-        else if (header == "Key")
-        {
-            cell.Background = LightBlueBgBrush;
-        }
-        else if (header.StartsWith("Comment."))
-        {
-            cell.Background = LightYellowBgBrush;
-        }
-        else if (header.StartsWith("."))
-        {
-            var langCode = header.Substring(1);
-            if (row.Failed.Contains(langCode))
-            {
-                cell.Background = FailedBgBrush;
-                cell.BorderBrush = new SolidColorBrush(Color.FromRgb(220, 53, 69));
-                cell.BorderThickness = new Thickness(1);
-            }
-            else if (row.Translated.Contains(langCode))
-            {
-                cell.Background = new SolidColorBrush(Color.FromArgb(20, 0, 120, 212));
-            }
-        }
+    private void OnRowUnselected(object sender, RoutedEventArgs e)
+    {
+        if (sender is not DataGridRow row || row.DataContext is not ResxRow resxRow) return;
+        var displayIndex = GetDisplayIndex(resxRow);
+        DataGridHelper.RefreshRowCells(row, MainGrid, resxRow,
+            false, row.IsMouseOver, displayIndex);
     }
 
     // ─── 视图状态切换 ───
@@ -194,7 +219,6 @@ public partial class Step1Panel : UserControl
         if (ProjectCombo.SelectedItem is not string project) return;
         var view = CollectionViewSource.GetDefaultView(_vm.Rows);
         if (view == null) return;
-        // 合并项目过滤 + 搜索过滤
         view.Filter = row =>
         {
             if (row is not ResxRow r) return false;
@@ -210,6 +234,8 @@ public partial class Step1Panel : UserControl
         };
         view.Refresh();
         UpdateRowCount();
+        _refreshTimer.Stop();
+        _refreshTimer.Start();
     }
 
     private void UpdateRowCount()
@@ -229,106 +255,29 @@ public partial class Step1Panel : UserControl
 
     private void BuildColumns()
     {
-        MainGrid.Columns.Clear();
-
-        // # 行号列
-        MainGrid.Columns.Add(new DataGridTextColumn
+        DataGridHelper.BuildColumns(MainGrid, _vm.ColumnNames, new ColumnBuildOptions
         {
-            Header = "#",
-            IsReadOnly = true,
-            Width = new DataGridLength(40),
-            Binding = new Binding
-            {
-                RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(DataGridRow), 1),
-                Converter = new RowToIndexConverter()
-            }
+            ShowRowIndex = true,
+            UpdateSourceTrigger = true,
+            TextWrap = true,
+            FixedColumnsReadOnly = false
+        },
+        onApplyFirstRow: colName =>
+        {
+            _vm.ApplyFirstRowToColumn(colName);
+            MainGrid.Items.Refresh();
         });
 
-        // Project
-        MainGrid.Columns.Add(new DataGridTextColumn
-        {
-            Header = "Project",
-            IsReadOnly = true,
-            Width = new DataGridLength(100),
-            Binding = new Binding("Project")
-        });
-
-        // File
-        MainGrid.Columns.Add(new DataGridTextColumn
-        {
-            Header = "File",
-            IsReadOnly = true,
-            Width = new DataGridLength(120),
-            Binding = new Binding("File")
-        });
-
-        // Key（等宽字体）
-        var keyCol = new DataGridTextColumn
-        {
-            Header = "Key",
-            IsReadOnly = true,
-            Width = new DataGridLength(150),
-            Binding = new Binding("Key")
-        };
-        keyCol.ElementStyle = MakeMonospaceStyle();
-        MainGrid.Columns.Add(keyCol);
-
-        // zh-CN
-        var zhCol = new DataGridTextColumn
-        {
-            Header = "zh-CN",
-            IsReadOnly = true,
-            Width = new DataGridLength(1, DataGridLengthUnitType.Star),
-            Binding = new Binding("ZhCN")
-        };
-        zhCol.ElementStyle = MakeMonospaceStyle(wrap: true);
-        MainGrid.Columns.Add(zhCol);
-
-        // 动态列
-        foreach (var colName in _vm.ColumnNames)
-        {
-            if (colName is "Project" or "File" or "Key" or "zh-CN") continue;
-
-            var isComment = colName.StartsWith("Comment.");
-            var isTranslation = colName.StartsWith(".");
-            var langCode = isComment ? colName.Substring(8) : isTranslation ? colName.Substring(1) : colName;
-
-            var col = new DataGridTextColumn
+        ColumnHeaderContextMenuHelper.Attach(
+            MainGrid,
+            _vm.Rows,
+            applyFirstRow: (colName, firstVal) =>
             {
-                Header = colName,
-                IsReadOnly = false,
-                Width = new DataGridLength(1, DataGridLengthUnitType.Star)
-            };
-
-            var elementStyle = new Style(typeof(TextBlock));
-            elementStyle.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
-
-            if (isComment)
-            {
-                col.Binding = new Binding($"Comments[{langCode}]")
-                { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged };
-            }
-            else if (isTranslation)
-            {
-                col.Binding = new Binding($"Translations[{langCode}]")
-                { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged };
-                elementStyle.Setters.Add(new Setter(TextBlock.FontFamilyProperty, new FontFamily("Consolas")));
-            }
-            else
-            {
-                col.Binding = new Binding(colName) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged };
-            }
-
-            col.ElementStyle = elementStyle;
-            MainGrid.Columns.Add(col);
-        }
-    }
-
-    private static Style MakeMonospaceStyle(bool wrap = false)
-    {
-        var style = new Style(typeof(TextBlock));
-        style.Setters.Add(new Setter(TextBlock.FontFamilyProperty, new FontFamily("Consolas")));
-        if (wrap) style.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
-        return style;
+                _vm.ApplyFirstRowToColumn(colName);
+                MainGrid.Items.Refresh();
+                UpdateRowCount();
+            },
+            onFilterApplied: () => UpdateRowCount()
+        );
     }
 }

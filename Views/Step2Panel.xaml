@@ -25,7 +25,7 @@
             <Setter Property="Margin" Value="0,0,0,10"/>
         </Style>
         <Style x:Key="SectionHeaderText" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
         </Style>
@@ -46,7 +46,7 @@
         <!-- ========== 左侧配置面板 ========== -->
         <Border Grid.Column="0" Background="White" CornerRadius="8" Padding="20">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.12" Color="Gray"/>
+                <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.08" Color="Black"/>
             </Border.Effect>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
@@ -143,6 +143,7 @@
 
                     <TextBlock Text="Endpoint" Style="{StaticResource FieldLabel}"/>
                     <TextBox Padding="6,5" Margin="0,0,0,12"
+                             HorizontalAlignment="Stretch"
                              Text="{Binding Endpoint, UpdateSourceTrigger=PropertyChanged}"/>
 
                     <!-- 测试连接 -->
@@ -208,6 +209,32 @@
                                Foreground="{StaticResource TextMutedBrush}"
                                VerticalAlignment="Center"
                                Text="{Binding Rows.Count, StringFormat='共 {0} 条'}"/>
+                    <!-- 搜索框（带图标 + 水印提示） -->
+                    <Border DockPanel.Dock="Right" Margin="16,0"
+                            MinWidth="320"
+                            Style="{StaticResource SearchBoxContainer}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                       VerticalAlignment="Center" Margin="8,0,4,0"
+                                       Foreground="#AAAAAA"/>
+                            <Grid>
+                                <TextBox x:Name="SearchBox"
+                                         Background="Transparent" BorderThickness="0"
+                                         Padding="4,6,8,6" VerticalContentAlignment="Center"
+                                         FontSize="13" Foreground="{StaticResource TextPrimaryBrush}"
+                                         TextChanged="OnSearchTextChanged"/>
+                                <TextBlock x:Name="SearchWatermark"
+                                           Text="搜索 Key 或翻译值..."
+                                           FontSize="13"
+                                           Foreground="#AAAAAA"
+                                           VerticalAlignment="Center"
+                                           Margin="4,0,8,0"
+                                           IsHitTestVisible="False"
+                                           Visibility="Collapsed"/>
+                            </Grid>
+                        </DockPanel>
+                    </Border>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="&#xE7C3;" FontFamily="Segoe MDL2 Assets"
                                    FontSize="14" Foreground="{StaticResource PrimaryBrush}"
@@ -219,17 +246,21 @@
                 </DockPanel>
             </Border>
 
-            <DataGrid x:Name="DataGrid"
-                      ItemsSource="{Binding Rows}"
-                      AutoGenerateColumns="False"
-                      CanUserAddRows="False" CanUserDeleteRows="False"
-                      IsReadOnly="True"
-                      SelectionMode="Extended"
-                      GridLinesVisibility="Horizontal"
-                      HeadersVisibility="Column"
-                      BorderBrush="{StaticResource BorderBrush}"
-                      BorderThickness="1" Background="White"
-                      AlternatingRowBackground="{StaticResource ZebraRowBrush}"/>
+            <Border Style="{StaticResource TableContainerBorder}">
+                <DataGrid x:Name="DataGrid"
+                          ItemsSource="{Binding Rows}"
+                          AutoGenerateColumns="False"
+                          CanUserAddRows="False" CanUserDeleteRows="False"
+                          IsReadOnly="False"
+                          SelectionMode="Extended"
+                          SelectionUnit="FullRow"
+                          GridLinesVisibility="Horizontal"
+                          HeadersVisibility="Column"
+                          BorderThickness="0"
+                          Background="White"
+                          AlternatingRowBackground="{StaticResource ZebraRowBrush}"
+                          SelectionChanged="OnDataGridSelectionChanged"/>
+            </Border>
         </DockPanel>
     </Grid>
 </UserControl>

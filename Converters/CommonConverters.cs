@@ -154,6 +154,16 @@ public class BoolToBoolConverter : IValueConverter
     }
 }
 
+/// <summary>非空非空字符串映射为 Visible，否则 Collapsed。</summary>
+public class StringToVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        => value is string s && !string.IsNullOrEmpty(s) ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotImplementedException();
+}
+
 /// <summary>模型显示项与字符串值的双向转换。</summary>
 public class ModelDisplayConverter : IValueConverter
 {

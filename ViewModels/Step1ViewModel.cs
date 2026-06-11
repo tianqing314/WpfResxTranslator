@@ -55,8 +55,7 @@ public partial class Step1ViewModel : ObservableObject
             Rows.Clear();
             foreach (var row in result)
                 Rows.Add(row);
-            StatusText = $"扫描完成！已加载 {result.Count} 条数据";
-            System.Windows.MessageBox.Show($"扫描完成！已加载 {result.Count} 条数据", "成功");
+            StatusText = $"就绪 · 已加载 {result.Count} 条数据";
         }
         catch (Exception ex)
         {
@@ -88,8 +87,7 @@ public partial class Step1ViewModel : ObservableObject
             Rows.Clear();
             foreach (var row in result)
                 Rows.Add(row);
-            StatusText = $"导入成功！已加载 {result.Count} 条数据";
-            System.Windows.MessageBox.Show($"导入成功！已加载 {result.Count} 条数据", "成功");
+            StatusText = $"就绪 · 已加载 {result.Count} 条数据";
         }
         catch (Exception ex)
         {
@@ -102,6 +100,9 @@ public partial class Step1ViewModel : ObservableObject
             IsLoading = false;
         }
     }
+
+    /// <summary>列添加后触发的事件，用于通知 View 层重建列</summary>
+    public event Action? ColumnsChanged;
 
     [RelayCommand]
     private void AddColumn()
@@ -125,12 +126,13 @@ public partial class Step1ViewModel : ObservableObject
             LanguageColumns.Add($".{lang.Code}");
             ColumnNames.Add($"Comment.{lang.Code}");
             ColumnNames.Add($".{lang.Code}");
-            System.Windows.MessageBox.Show($"已添加 {lang.Name} ({lang.Code}) 语言列", "成功");
+            StatusText = $"已添加 {lang.Name} ({lang.Code}) 语言列";
+            ColumnsChanged?.Invoke();
         }
     }
 
     [RelayCommand]
-    private void ApplyFirstRowToColumn(string columnName)
+    public void ApplyFirstRowToColumn(string columnName)
     {
         if (Rows.Count == 0) return;
         var firstVal = columnName switch
@@ -144,7 +146,7 @@ public partial class Step1ViewModel : ObservableObject
             if (columnName == "Project") row.Project = firstVal;
             else if (columnName == "File") row.File = firstVal;
         }
-        System.Windows.MessageBox.Show($"已将首行值 '{firstVal}' 应用到所有行的 {columnName} 列", "提示");
+        StatusText = $"已将首行值应用到所有行的 {columnName} 列";
     }
 
     partial void OnSearchTextChanged(string value)

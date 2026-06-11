@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using WpfResxTranslator.ViewModels;
 
@@ -20,6 +21,10 @@ public partial class MainWindow : Window
     private static readonly SolidColorBrush DisabledLabelBrush  = new(Color.FromRgb(176, 176, 176));
     private static readonly SolidColorBrush LineDefaultBrush    = new(Color.FromRgb(208, 208, 208));
 
+    // 标题栏拖动相关
+    private bool _isDragging;
+    private Point _dragStartPoint;
+
     public MainWindow(MainViewModel vm)
     {
         InitializeComponent();
@@ -33,6 +38,8 @@ public partial class MainWindow : Window
         UpdateNavigationButtons(_vm.CurrentStep);
     }
 
+    // ─── 标题栏按钮 ───
+
     private void OnAboutClick(object sender, RoutedEventArgs e)
     {
         _vm.ShowAboutCommand.Execute(null);
@@ -42,6 +49,64 @@ public partial class MainWindow : Window
     {
         var dialog = new SettingsDialog(_vm.SettingsVM) { Owner = this };
         dialog.ShowDialog();
+    }
+
+    private void OnCloseClick(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
+    // ─── 标题栏拖动 + 双击最大化 ───
+
+    private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2)
+        {
+            // 双击切换最大化/常规
+            ToggleMaximize();
+            return;
+        }
+
+        if (e.LeftButton == MouseButtonState.Pressed)
+        {
+            _isDragging = true;
+            _dragStartPoint = e.GetPosition(this);
+            TitleBar.CaptureMouse();
+        }
+    }
+
+    private void OnTitleBarMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _isDragging = false;
+        TitleBar.ReleaseMouseCapture();
+    }
+
+    private void OnTitleBarMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_isDragging) return;
+
+        var currentPos = e.GetPosition(this);
+        var delta = currentPos - _dragStartPoint;
+
+        // 如果窗口最大化，先恢复再拖动
+        if (WindowState == WindowState.Maximized)
+        {
+            WindowState = WindowState.Normal;
+            // 调整位置让鼠标在合理位置
+            Left = currentPos.X - ActualWidth / 2;
+            Top = currentPos.Y - TitleBar.ActualHeight / 2;
+            _dragStartPoint = new Point(ActualWidth / 2, TitleBar.ActualHeight / 2);
+        }
+
+        Left += delta.X;
+        Top += delta.Y;
+    }
+
+    private void ToggleMaximize()
+    {
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
     }
 
     private void OnPrevClick(object sender, RoutedEventArgs e)
