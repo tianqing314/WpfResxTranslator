@@ -55,6 +55,7 @@ public partial class Step2Panel : UserControl
         IsVisibleChanged += OnIsVisibleChanged;
         _vm.PropertyChanged += OnVmPropertyChanged;
         _vm.TranslationFinished += OnTranslationFinished;
+        _vm.TranslationProgressChanged += OnTranslationProgressChanged;
         _vm.LanguagesChanged += OnLanguagesChanged;
     }
 
@@ -86,9 +87,27 @@ public partial class Step2Panel : UserControl
 
     private void OnTranslationFinished()
     {
-        // 翻译完成后刷新 DataGrid 行样式（显示已翻译/失败状态）
+        // 翻译完成后刷新 DataGrid 数据绑定 + 行样式
+        DataGrid.Items.Refresh();
         _refreshTimer.Stop();
         _refreshTimer.Start();
+    }
+
+    private void OnTranslationProgressChanged()
+    {
+        // 翻译进度更新时实时刷新 DataGrid（每完成一条翻译调用一次）
+        // 使用 BeginInvoke 延迟刷新，避免在编辑事务中调用 Refresh
+        Dispatcher.BeginInvoke(() =>
+        {
+            try
+            {
+                DataGrid.Items.Refresh();
+            }
+            catch (InvalidOperationException)
+            {
+                // 忽略编辑事务中的刷新异常
+            }
+        }, DispatcherPriority.Background);
     }
 
     private void OnLanguagesChanged()
@@ -111,6 +130,7 @@ public partial class Step2Panel : UserControl
     {
         _vm.ApiKey = ApiKeyBox.Password;
     }
+
 
     private void OnEyeToggle(object sender, RoutedEventArgs e)
     {

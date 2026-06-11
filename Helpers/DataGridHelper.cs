@@ -313,12 +313,14 @@ public static class DataGridHelper
                     if (resxRow.Failed.Contains(langCode))
                     {
                         cell.Background = FailedBg;
+                        cell.Foreground = Brushes.Black;
                         cell.BorderBrush = FailedBorder;
                         cell.BorderThickness = new Thickness(1);
                     }
                     else
                     {
                         cell.ClearValue(DataGridCell.BackgroundProperty);
+                        cell.ClearValue(DataGridCell.ForegroundProperty);
                         cell.ClearValue(DataGridCell.BorderBrushProperty);
                         cell.ClearValue(DataGridCell.BorderThicknessProperty);
                     }

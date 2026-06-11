@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -20,6 +21,7 @@ public class DeepSeekTranslationService : ITranslationService
 
     public async Task<string> TranslateAsync(string sourceText, string sourceLang,
         string targetLang, string modelName, string apiKey, string endpoint,
+        CapitalizationContext context = CapitalizationContext.Unknown,
         CancellationToken ct = default)
     {
         const int maxRetries = 3;
@@ -75,7 +77,8 @@ public class DeepSeekTranslationService : ITranslationService
                     .GetProperty("content")
                     .GetString() ?? string.Empty;
 
-                return result.Trim();
+                // 根据大小写上下文调整翻译结果
+                return ApplyCapitalization(result.Trim(), context);
             }
             catch (OperationCanceledException) { throw; }
             catch (HttpRequestException) when (attempt < maxRetries)
@@ -112,6 +115,40 @@ public class DeepSeekTranslationService : ITranslationService
         catch
         {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// 根据大小写上下文调整翻译结果
+    /// </summary>
+    private static string ApplyCapitalization(string text, CapitalizationContext context)
+    {
+        if (string.IsNullOrEmpty(text))
+            return text;
+
+        switch (context)
+        {
+            case CapitalizationContext.SentenceStart:
+                // 句子开头：首字母大写
+                return CultureInfo.CurrentCulture.TextInfo.ToTitleCase(text.ToLower());
+                
+            case CapitalizationContext.UILabel:
+                // UI标签：首字母大写（标题格式）
+                return CultureInfo.CurrentCulture.TextInfo.ToTitleCase(text.ToLower());
+                
+            case CapitalizationContext.AllCaps:
+                // 全大写
+                return text.ToUpper();
+                
+            case CapitalizationContext.AllLower:
+                // 全小写
+                return text.ToLower();
+                
+            case CapitalizationContext.SentenceMiddle:
+            case CapitalizationContext.Unknown:
+            default:
+                // 句子中间或未知：保持原样
+                return text;
         }
     }
 }

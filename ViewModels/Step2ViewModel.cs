@@ -41,6 +41,9 @@ public partial class Step2ViewModel : ObservableObject
     /// <summary>翻译完成后触发，供 View 层刷新 DataGrid 行样式。</summary>
     public event Action? TranslationFinished;
 
+    /// <summary>翻译进度更新时触发（每完成一条翻译调用一次），供 View 层实时刷新 DataGrid。</summary>
+    public event Action? TranslationProgressChanged;
+
     /// <summary>目标语言列表变更后触发，供 View 层刷新标签和下拉框。</summary>
     public event Action? LanguagesChanged;
 
@@ -246,7 +249,7 @@ public partial class Step2ViewModel : ObservableObject
 
                         var apiModelName = GetApiModelName(SelectedModel);
                         var result = await _translationService.TranslateAsync(
-                            row.ZhCN, "zh-CN", lang, apiModelName, ApiKey, Endpoint, _cts.Token);
+                            row.ZhCN, "zh-CN", lang, apiModelName, ApiKey, Endpoint, row.CapitalizationContext, _cts.Token);
 
                         System.Windows.Application.Current.Dispatcher.Invoke(() =>
                         {
@@ -254,6 +257,7 @@ public partial class Step2ViewModel : ObservableObject
                             row.Translated.Add(lang);
                         });
                         Interlocked.Increment(ref success);
+                        TranslationProgressChanged?.Invoke();
                     }
                     catch (OperationCanceledException) { throw; }
                     catch (Exception ex)
@@ -265,6 +269,7 @@ public partial class Step2ViewModel : ObservableObject
                             row.Failed.Add(lang);
                         });
                         Interlocked.Increment(ref fail);
+                        TranslationProgressChanged?.Invoke();
                     }
                     finally
                     {
@@ -275,7 +280,6 @@ public partial class Step2ViewModel : ObservableObject
 
             await Task.WhenAll(tasks);
             progressVM.OnTranslationCompleted();
-            System.Windows.MessageBox.Show($"翻译完成！成功 {success} 条", "成功");
         }
         catch (OperationCanceledException)
         {
