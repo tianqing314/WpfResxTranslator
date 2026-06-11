@@ -111,8 +111,8 @@
                         Cursor="Hand"
                         Command="{Binding CancelCommand}">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE71A;" FontFamily="Segoe MDL2 Assets"
-                                   FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock Text="✕" FontSize="14" FontWeight="Bold"
+                                   VerticalAlignment="Center" Margin="0,0,6,0"/>
                         <TextBlock Text="取消" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>

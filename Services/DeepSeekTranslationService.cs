@@ -60,7 +60,12 @@ public class DeepSeekTranslationService : ITranslationService
                     }
                 }
 
-                response.EnsureSuccessStatusCode();
+                if (!response.IsSuccessStatusCode)
+                {
+                    var errorBody = await response.Content.ReadAsStringAsync(ct);
+                    throw new HttpRequestException(
+                        $"API 返回 {(int)response.StatusCode} {response.StatusCode}: {errorBody}");
+                }
 
                 var json = await response.Content.ReadAsStringAsync(ct);
                 using var doc = JsonDocument.Parse(json);

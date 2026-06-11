@@ -71,31 +71,37 @@
                         <TextBlock Text="目标语言及列配置" Style="{StaticResource SectionHeaderText}"/>
                     </Border>
                     <TextBlock Text="可选语言来源于 Step 1 中添加的 .xx-XX 列"
-                               FontSize="12" Foreground="#888888" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                               FontSize="11" Foreground="#888888" Margin="0,0,0,8" TextWrapping="Wrap"/>
 
-                    <DockPanel Margin="0,0,0,8">
-                        <Button x:Name="AddLangBtn" DockPanel.Dock="Right"
-                                Padding="12,5" Style="{StaticResource PrimaryButton}"
-                                VerticalAlignment="Center"
-                                Command="{Binding AddTargetLanguageCommand}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets"
-                                           FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                                <TextBlock Text="添加语言" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <ComboBox x:Name="LangComboBox" Margin="0,0,8,0"
-                                  VerticalAlignment="Center" DisplayMemberPath="Name"/>
-                    </DockPanel>
+                    <StackPanel Margin="0,0,0,8">
+                        <TextBlock Text="添加目标语言" FontSize="12" Foreground="#888888" Margin="0,0,0,4"/>
+                        <DockPanel>
+                            <Button x:Name="AddLangBtn" DockPanel.Dock="Right"
+                                    Padding="12,5" Style="{StaticResource PrimaryButton}"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding AddTargetLanguageCommand}"
+                                    CommandParameter="{Binding SelectedItem, ElementName=LangComboBox}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets"
+                                               FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                    <TextBlock Text="添加语言" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <ComboBox x:Name="LangComboBox" Margin="0,0,8,0"
+                                      VerticalAlignment="Center"
+                                      DisplayMemberPath="Name">
+                            </ComboBox>
+                        </DockPanel>
+                    </StackPanel>
 
                     <!-- 无可用语言提示 -->
                     <Border x:Name="NoLangWarning" Background="#FFF8E1"
                             CornerRadius="4" Padding="10,6" Margin="0,0,0,8" Visibility="Collapsed"
                             BorderBrush="#FFD54F" BorderThickness="1">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                            <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="12"
                                        Foreground="#B8860B" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="没有可添加的目标语言，请先在 Step 1 中添加语言列"
+                            <TextBlock Text="暂无可用目标列，请先在 Step 1 中点击「＋添加列」添加语言列"
                                        FontSize="12" Foreground="#B8860B" TextWrapping="Wrap"
                                        VerticalAlignment="Center"/>
                         </StackPanel>
@@ -120,44 +126,71 @@
                     </Border>
 
                     <TextBlock Text="模型" Style="{StaticResource FieldLabel}"/>
-                    <ComboBox x:Name="ModelCombo" Margin="0,0,0,12" DisplayMemberPath="Display"/>
+                    <ComboBox x:Name="ModelCombo" Margin="0,0,0,12">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Display}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
 
                     <TextBlock Text="API Key" Style="{StaticResource FieldLabel}"/>
-                    <DockPanel x:Name="ApiKeyContainer" Margin="0,0,0,12">
-                        <Button x:Name="EyeBtn" DockPanel.Dock="Right"
-                                FontFamily="Segoe MDL2 Assets" FontSize="13"
-                                Padding="8,4" Background="Transparent"
-                                BorderThickness="1" BorderBrush="#CCCCCC"
-                                VerticalAlignment="Center" Cursor="Hand"
-                                Click="OnEyeToggle">
-                            <Button.Content>
-                                <TextBlock x:Name="EyeIcon" Text="&#xE7B3;"/>
-                            </Button.Content>
-                        </Button>
-                        <PasswordBox x:Name="ApiKeyBox" Padding="6,5" VerticalAlignment="Center"
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <PasswordBox x:Name="ApiKeyBox" Grid.Column="0"
+                                     Padding="10,12" Margin="0,0,8,0"
+                                     VerticalAlignment="Center"
+                                     FontSize="13"
                                      PasswordChanged="OnApiKeyChanged"/>
-                        <TextBox x:Name="ApiKeyTextBox" Padding="6,5" VerticalAlignment="Center"
+                        <TextBox x:Name="ApiKeyTextBox" Grid.Column="0"
+                                 Padding="10,12" Margin="0,0,8,0"
+                                 VerticalAlignment="Center"
+                                 FontSize="13"
                                  Visibility="Collapsed"
                                  Text="{Binding ApiKey, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"/>
-                    </DockPanel>
+                        <Button x:Name="EyeBtn" Grid.Column="1"
+                                Width="40" Height="40" Padding="0"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                VerticalAlignment="Center" Cursor="Hand"
+                                Click="OnEyeToggle"
+                                ToolTip="显示/隐藏 API Key">
+                            <TextBlock x:Name="EyeIcon" Text="&#xE7B3;"
+                                       FontFamily="Segoe MDL2 Assets" FontSize="20"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextSecondaryBrush}"/>
+                        </Button>
+                    </Grid>
 
                     <TextBlock Text="Endpoint" Style="{StaticResource FieldLabel}"/>
-                    <TextBox Padding="6,5" Margin="0,0,0,12"
-                             HorizontalAlignment="Stretch"
-                             Text="{Binding Endpoint, UpdateSourceTrigger=PropertyChanged}"/>
+                    <ComboBox x:Name="EndpointCombo" Margin="0,0,0,12"
+                              ItemsSource="{Binding EndpointOptions}"
+                              SelectedItem="{Binding Endpoint, Mode=TwoWay}"/>
 
                     <!-- 测试连接 -->
-                    <DockPanel Margin="0,0,0,8">
-                        <TextBlock DockPanel.Dock="Right" FontSize="12"
-                                   VerticalAlignment="Center" Margin="8,0,0,0"
-                                   Text="{Binding ConnectionStatus}"/>
-                        <Button Padding="12,5" FontWeight="Medium"
-                                BorderThickness="1" BorderBrush="#CCCCCC"
-                                Command="{Binding TestConnectionCommand}"
-                                Content="{Binding ConnectionStatus, Converter={StaticResource TestBtnContent}}"
-                                Background="{Binding ConnectionStatus, Converter={StaticResource TestBtnBg}}"
-                                Foreground="{Binding ConnectionStatus, Converter={StaticResource TestBtnFg}}"/>
-                    </DockPanel>
+                    <Button Padding="0,10" FontSize="13" FontWeight="SemiBold"
+                            HorizontalAlignment="Stretch" Margin="0,0,0,8"
+                            Cursor="Hand"
+                            Command="{Binding TestConnectionCommand}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource OutlineButton}">
+                                <Setter Property="Background" Value="White"/>
+                                <Setter Property="BorderBrush" Value="{StaticResource PrimaryBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}"/>
+                            </Style>
+                        </Button.Style>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets"
+                                       FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="测试连接" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <TextBlock x:Name="ConnectionStatusText" FontSize="12"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               Text="{Binding ConnectionStatus}" Margin="0,0,0,8"/>
 
                     <!-- 翻译范围 -->
                     <Border Style="{StaticResource SectionHeader}">
@@ -254,12 +287,16 @@
                           IsReadOnly="False"
                           SelectionMode="Extended"
                           SelectionUnit="FullRow"
-                          GridLinesVisibility="Horizontal"
+                          GridLinesVisibility="All"
+                          HorizontalGridLinesBrush="{StaticResource BorderBrush}"
+                          VerticalGridLinesBrush="{StaticResource BorderBrush}"
                           HeadersVisibility="Column"
                           BorderThickness="0"
                           Background="White"
-                          AlternatingRowBackground="{StaticResource ZebraRowBrush}"
-                          SelectionChanged="OnDataGridSelectionChanged"/>
+                          AlternationCount="2"
+                          SelectionChanged="OnDataGridSelectionChanged"
+                          LoadingRow="OnLoadingRow"
+                          UnloadingRow="OnUnloadingRow"/>
             </Border>
         </DockPanel>
     </Grid>

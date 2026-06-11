@@ -67,6 +67,7 @@ public partial class MainViewModel : ObservableObject
     {
         SelectedModel = settings.DefaultModel;
         SettingsVM.Initialize(settings);
+        Step2VM.LoadSettings(settings);
     }
 
     [RelayCommand]

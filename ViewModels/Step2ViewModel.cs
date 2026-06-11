@@ -38,31 +38,89 @@ public partial class Step2ViewModel : ObservableObject
     private CancellationTokenSource? _cts;
     private AppSettings _settings = new();
 
+    /// <summary>翻译完成后触发，供 View 层刷新 DataGrid 行样式。</summary>
+    public event Action? TranslationFinished;
+
+    /// <summary>目标语言列表变更后触发，供 View 层刷新标签和下拉框。</summary>
+    public event Action? LanguagesChanged;
+
+    /// <summary>当前模型可用的 Endpoint 列表。</summary>
+    public ObservableCollection<string> EndpointOptions { get; } = new();
+
     public List<string> AvailableModels { get; } = new()
     {
         "DeepSeek-V4-flash", "DeepSeek-V4-pro", "mimo-v2.5-pro", "mimo-v2.5"
     };
 
+    private static List<string> GetEndpointsForModel(string modelName)
+    {
+        if (modelName.StartsWith("DeepSeek", StringComparison.OrdinalIgnoreCase))
+            return new() { "https://api.deepseek.com", "https://api.deepseek.com" };
+        if (modelName.StartsWith("mimo", StringComparison.OrdinalIgnoreCase))
+            return new() { "https://token-plan-cn.xiaomimimo.com/v1", "https://token-plan-cn.xiaomimimo.com/v1" };
+        return new();
+    }
+
+    /// <summary>将显示用的模型名转换为 API 实际模型名。</summary>
+    private static string GetApiModelName(string displayName)
+    {
+        // DeepSeek API 要求全小写：deepseek-v4-flash, deepseek-v4-pro
+        if (displayName.StartsWith("DeepSeek", StringComparison.OrdinalIgnoreCase))
+            return displayName.ToLowerInvariant();
+        // mimo 模型名保持原样
+        return displayName;
+    }
+
     public Step2ViewModel(ITranslationService translationService, SettingsService settingsService)
     {
         _translationService = translationService;
         _settingsService = settingsService;
+
+        // 从用户环境变量读取 API Key
+        var envKey = Environment.GetEnvironmentVariable("API_KEY", EnvironmentVariableTarget.User)
+                  ?? Environment.GetEnvironmentVariable("API_KEY", EnvironmentVariableTarget.Process)
+                  ?? Environment.GetEnvironmentVariable("API_KEY", EnvironmentVariableTarget.Machine);
+        if (!string.IsNullOrEmpty(envKey))
+            ApiKey = envKey;
     }
 
     public void LoadSettings(AppSettings settings)
     {
         _settings = settings;
         SelectedModel = settings.DefaultModel;
+
+        // 如果配置中有保存的 ApiKey，优先使用；否则保留环境变量的值
+        if (_settings.Models.TryGetValue(SelectedModel, out var firstConfig)
+            && !string.IsNullOrEmpty(firstConfig.ApiKey))
+        {
+            ApiKey = firstConfig.ApiKey;
+        }
+
         LoadModelConfig();
     }
 
     private void LoadModelConfig()
     {
+        // 更新 Endpoint 下拉选项
+        EndpointOptions.Clear();
+        var endpoints = GetEndpointsForModel(SelectedModel);
+        foreach (var ep in endpoints)
+            EndpointOptions.Add(ep);
+
         if (_settings.Models.TryGetValue(SelectedModel, out var config))
         {
-            ApiKey = config.ApiKey;
-            Endpoint = config.Endpoint;
+            // 配置中有 ApiKey 时覆盖（优先级：配置 > 环境变量）
+            if (!string.IsNullOrEmpty(config.ApiKey))
+                ApiKey = config.ApiKey;
+            Endpoint = !string.IsNullOrEmpty(config.Endpoint) && EndpointOptions.Contains(config.Endpoint)
+                ? config.Endpoint
+                : EndpointOptions.FirstOrDefault() ?? string.Empty;
             ConnectionStatus = config.Tested ? "已连接" : "未测试";
+        }
+        else
+        {
+            Endpoint = EndpointOptions.FirstOrDefault() ?? string.Empty;
+            ConnectionStatus = "未测试";
         }
     }
 
@@ -71,31 +129,36 @@ public partial class Step2ViewModel : ObservableObject
         LoadModelConfig();
     }
 
-    [RelayCommand]
-    private void AddTargetLanguage()
+    partial void OnEndpointChanged(string value)
     {
-        var availableLangs = LanguageDefinitions.All
-            .Where(l => LanguageColumns.Any(c => c == $".{l.Code}"))
-            .Where(l => !TargetLanguages.Contains(l.Code))
-            .ToList();
-
-        if (!availableLangs.Any())
+        // 保存当前 Endpoint 到配置
+        if (_settings.Models.TryGetValue(SelectedModel, out var config))
         {
-            System.Windows.MessageBox.Show("没有可添加的语言", "警告",
-                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+            config.Endpoint = value;
+        }
+    }
+
+    [RelayCommand]
+    private void AddTargetLanguage(LanguageDefinition? lang)
+    {
+        if (lang == null)
+        {
+            System.Windows.MessageBox.Show("请先选择要添加的语言", "提示",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
             return;
         }
 
-        var dialog = new AddColumnDialog(availableLangs, "选择目标语言");
-        if (dialog.ShowDialog() == true && dialog.SelectedLanguage != null)
+        // 检查是否已添加
+        if (TargetLanguages.Contains(lang.Code))
         {
-            if (!TargetLanguages.Contains(dialog.SelectedLanguage.Code))
-            {
-                TargetLanguages.Add(dialog.SelectedLanguage.Code);
-                UpdateCanStartTranslation();
-                System.Windows.MessageBox.Show($"已添加目标语言: {dialog.SelectedLanguage.Name}", "成功");
-            }
+            System.Windows.MessageBox.Show($"该语言已添加: {lang.Name} ({lang.Code})", "提示",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            return;
         }
+
+        TargetLanguages.Add(lang.Code);
+        UpdateCanStartTranslation();
+        LanguagesChanged?.Invoke();
     }
 
     [RelayCommand]
@@ -103,6 +166,7 @@ public partial class Step2ViewModel : ObservableObject
     {
         TargetLanguages.Remove(lang);
         UpdateCanStartTranslation();
+        LanguagesChanged?.Invoke();
     }
 
     [RelayCommand]
@@ -146,6 +210,7 @@ public partial class Step2ViewModel : ObservableObject
         _cts = new CancellationTokenSource();
 
         var progressVM = new TranslationProgressViewModel();
+        progressVM.CancelRequested += () => _cts?.Cancel();
         var progressDialog = new TranslationProgressDialog(progressVM);
         progressDialog.Show();
 
@@ -179,8 +244,9 @@ public partial class Step2ViewModel : ObservableObject
                         progressVM.UpdateProgress(completed, total, success, fail,
                             $"正在翻译: ({completed}/{total}) {row.ZhCN} → .{lang}");
 
+                        var apiModelName = GetApiModelName(SelectedModel);
                         var result = await _translationService.TranslateAsync(
-                            row.ZhCN, "zh-CN", lang, SelectedModel, ApiKey, Endpoint, _cts.Token);
+                            row.ZhCN, "zh-CN", lang, apiModelName, ApiKey, Endpoint, _cts.Token);
 
                         System.Windows.Application.Current.Dispatcher.Invoke(() =>
                         {
@@ -190,10 +256,12 @@ public partial class Step2ViewModel : ObservableObject
                         Interlocked.Increment(ref success);
                     }
                     catch (OperationCanceledException) { throw; }
-                    catch (Exception)
+                    catch (Exception ex)
                     {
+                        System.Diagnostics.Debug.WriteLine($"[翻译失败] {row.Key} .{lang}: {ex.Message}");
                         System.Windows.Application.Current.Dispatcher.Invoke(() =>
                         {
+                            row.SetTranslation(lang, $"[失败] {ex.Message}");
                             row.Failed.Add(lang);
                         });
                         Interlocked.Increment(ref fail);
@@ -218,6 +286,7 @@ public partial class Step2ViewModel : ObservableObject
         finally
         {
             IsTranslating = false;
+            TranslationFinished?.Invoke();
         }
     }
 

@@ -21,6 +21,7 @@ public partial class Step2Panel : UserControl
 {
     private readonly Step2ViewModel _vm;
     private readonly DispatcherTimer _searchDebounceTimer;
+    private readonly DispatcherTimer _refreshTimer;
 
     public Step2Panel(Step2ViewModel viewModel)
     {
@@ -31,6 +32,10 @@ public partial class Step2Panel : UserControl
         // 搜索防抖
         _searchDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         _searchDebounceTimer.Tick += OnSearchDebounceTick;
+
+        // 延迟刷新定时器：等 DataGrid 完全渲染后再刷新行样式
+        _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        _refreshTimer.Tick += OnRefreshTick;
 
         // 模型下拉
         ModelCombo.ItemsSource = new List<ModelDisplayItem>
@@ -49,6 +54,8 @@ public partial class Step2Panel : UserControl
         Loaded += OnLoaded;
         IsVisibleChanged += OnIsVisibleChanged;
         _vm.PropertyChanged += OnVmPropertyChanged;
+        _vm.TranslationFinished += OnTranslationFinished;
+        _vm.LanguagesChanged += OnLanguagesChanged;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -62,7 +69,12 @@ public partial class Step2Panel : UserControl
     {
         // 每次面板被切换进来时重新加载 Step1 传过来的数据
         if (IsVisible)
+        {
+            // 同步 API Key 到 PasswordBox
+            if (!string.IsNullOrEmpty(_vm.ApiKey) && ApiKeyBox.Password != _vm.ApiKey)
+                ApiKeyBox.Password = _vm.ApiKey;
             RefreshAll();
+        }
     }
 
     private void RefreshAll()
@@ -70,6 +82,20 @@ public partial class Step2Panel : UserControl
         RefreshLanguageTags();
         RefreshLangComboBox();
         BuildDataGridColumns();
+    }
+
+    private void OnTranslationFinished()
+    {
+        // 翻译完成后刷新 DataGrid 行样式（显示已翻译/失败状态）
+        _refreshTimer.Stop();
+        _refreshTimer.Start();
+    }
+
+    private void OnLanguagesChanged()
+    {
+        // 目标语言变更后刷新标签和下拉框
+        RefreshLanguageTags();
+        RefreshLangComboBox();
     }
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -113,17 +139,21 @@ public partial class Step2Panel : UserControl
             .ToList();
 
         LangComboBox.ItemsSource = availableLangs;
-        LangComboBox.DisplayMemberPath = "Name";
 
         if (availableLangs.Count == 0)
         {
             NoLangWarning.Visibility = _vm.LanguageColumns.Count == 0
                 ? Visibility.Visible : Visibility.Collapsed;
+            LangComboBox.SelectedItem = null;
         }
         else
         {
             NoLangWarning.Visibility = Visibility.Collapsed;
-            LangComboBox.SelectedIndex = 0;
+            // 延迟设置选中项，确保ItemsSource更新完成
+            Dispatcher.BeginInvoke(() =>
+            {
+                LangComboBox.SelectedIndex = 0;
+            }, DispatcherPriority.Background);
         }
 
         var allTargetable = LanguageDefinitions.All
@@ -137,6 +167,20 @@ public partial class Step2Panel : UserControl
     private void RefreshLanguageTags()
     {
         LanguageTagsPanel.Children.Clear();
+        
+        if (!_vm.TargetLanguages.Any())
+        {
+            // 空状态提示
+            LanguageTagsPanel.Children.Add(new TextBlock
+            {
+                Text = "尚未添加目标语言 — 请从下方下拉框选择",
+                FontSize = 12,
+                Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88)),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            return;
+        }
+        
         foreach (var lang in _vm.TargetLanguages.ToList())
         {
             var langDef = LanguageDefinitions.All.FirstOrDefault(l => l.Code == lang);
@@ -219,6 +263,29 @@ public partial class Step2Panel : UserControl
     {
         _searchDebounceTimer.Stop();
         ApplyFilter(SearchBox.Text);
+        // 搜索过滤后刷新行样式
+        _refreshTimer.Stop();
+        _refreshTimer.Start();
+    }
+
+    private void OnRefreshTick(object? sender, EventArgs e)
+    {
+        _refreshTimer.Stop();
+        RefreshAllVisibleRows();
+    }
+
+    private void RefreshAllVisibleRows()
+    {
+        foreach (var item in DataGrid.ItemContainerGenerator.Items)
+        {
+            var container = DataGrid.ItemContainerGenerator.ContainerFromItem(item) as DataGridRow;
+            if (container != null && container.DataContext is ResxRow resxRow)
+            {
+                var displayIndex = GetDisplayIndex(resxRow);
+                DataGridHelper.RefreshRowCells(container, DataGrid, resxRow,
+                    container.IsSelected, container.IsMouseOver, displayIndex);
+            }
+        }
     }
 
     private void ApplyFilter(string searchText)
@@ -249,7 +316,27 @@ public partial class Step2Panel : UserControl
 
     private void BuildDataGridColumns()
     {
-        DataGridHelper.BuildColumns(DataGrid, _vm.ColumnNames);
+        DataGridHelper.BuildColumns(DataGrid, _vm.ColumnNames, new ColumnBuildOptions
+        {
+            ShowRowIndex = true,
+            UpdateSourceTrigger = true,
+            TextWrap = true,
+            FixedColumnsReadOnly = false
+        },
+        onApplyFirstRow: colName =>
+        {
+            if (colName == "Project")
+            {
+                foreach (var row in _vm.Rows) row.Project = _vm.Rows[0].Project;
+            }
+            else if (colName == "File")
+            {
+                foreach (var row in _vm.Rows) row.File = _vm.Rows[0].File;
+            }
+            DataGrid.Items.Refresh();
+            _refreshTimer.Stop();
+            _refreshTimer.Start();
+        });
 
         // 添加列头右键菜单（筛选 + 一键应用首行值）
         ColumnHeaderContextMenuHelper.Attach(
@@ -266,10 +353,94 @@ public partial class Step2Panel : UserControl
                     foreach (var row in _vm.Rows) row.File = firstVal;
                 }
                 DataGrid.Items.Refresh();
-                System.Windows.MessageBox.Show($"已将首行值 '{firstVal}' 应用到所有行的 {colName} 列", "提示");
+                _refreshTimer.Stop();
+                _refreshTimer.Start();
             },
             onFilterApplied: null
         );
+
+        // 列构建后延迟刷新行样式
+        _refreshTimer.Stop();
+        _refreshTimer.Start();
+    }
+
+    // ─── 行加载/卸载：事件驱动行样式刷新（与 Step1 一致）───
+
+    private void OnLoadingRow(object sender, DataGridRowEventArgs e)
+    {
+        e.Row.Header = null;
+        e.Row.Loaded += OnRowLoaded;
+        e.Row.MouseEnter += OnRowMouseEnter;
+        e.Row.MouseLeave += OnRowMouseLeave;
+        e.Row.Selected += OnRowSelected;
+        e.Row.Unselected += OnRowUnselected;
+    }
+
+    private void OnUnloadingRow(object sender, DataGridRowEventArgs e)
+    {
+        e.Row.Loaded -= OnRowLoaded;
+        e.Row.MouseEnter -= OnRowMouseEnter;
+        e.Row.MouseLeave -= OnRowMouseLeave;
+        e.Row.Selected -= OnRowSelected;
+        e.Row.Unselected -= OnRowUnselected;
+    }
+
+    private void OnRowLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not DataGridRow row || row.DataContext is not ResxRow resxRow) return;
+        row.Header = null;
+        var displayIndex = GetDisplayIndex(resxRow);
+        DataGridHelper.RefreshRowCells(row, DataGrid, resxRow,
+            row.IsSelected, row.IsMouseOver, displayIndex);
+    }
+
+    private void OnRowMouseEnter(object sender, MouseEventArgs e)
+    {
+        if (sender is not DataGridRow row || row.DataContext is not ResxRow resxRow) return;
+        var displayIndex = GetDisplayIndex(resxRow);
+        DataGridHelper.RefreshRowCells(row, DataGrid, resxRow,
+            row.IsSelected, true, displayIndex);
+    }
+
+    private void OnRowMouseLeave(object sender, MouseEventArgs e)
+    {
+        if (sender is not DataGridRow row || row.DataContext is not ResxRow resxRow) return;
+        var displayIndex = GetDisplayIndex(resxRow);
+        DataGridHelper.RefreshRowCells(row, DataGrid, resxRow,
+            row.IsSelected, false, displayIndex);
+    }
+
+    private void OnRowSelected(object sender, RoutedEventArgs e)
+    {
+        if (sender is not DataGridRow row || row.DataContext is not ResxRow resxRow) return;
+        var displayIndex = GetDisplayIndex(resxRow);
+        DataGridHelper.RefreshRowCells(row, DataGrid, resxRow,
+            true, row.IsMouseOver, displayIndex);
+    }
+
+    private void OnRowUnselected(object sender, RoutedEventArgs e)
+    {
+        if (sender is not DataGridRow row || row.DataContext is not ResxRow resxRow) return;
+        var displayIndex = GetDisplayIndex(resxRow);
+        DataGridHelper.RefreshRowCells(row, DataGrid, resxRow,
+            false, row.IsMouseOver, displayIndex);
+    }
+
+    /// <summary>获取行在 CollectionView 中的实际显示序号（1-based）</summary>
+    private int GetDisplayIndex(ResxRow row)
+    {
+        var view = CollectionViewSource.GetDefaultView(_vm.Rows);
+        if (view != null)
+        {
+            int idx = 0;
+            foreach (var item in view)
+            {
+                idx++;
+                if (ReferenceEquals(item, row))
+                    return idx;
+            }
+        }
+        return _vm.Rows.IndexOf(row) + 1;
     }
 }
 
