@@ -1,0 +1,179 @@
+<Window x:Class="WpfResxTranslator.Views.TranslationProgressDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:cv="clr-namespace:WpfResxTranslator.Converters"
+        Title="正在翻译..."
+        Width="480" Height="340"
+        WindowStartupLocation="CenterOwner"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False">
+
+    <Window.Resources>
+        <cv:ProgressToWidthConverter           x:Key="ProgressToWidth"/>
+        <cv:CancelledToTitleConverter          x:Key="CancelledToTitle"/>
+        <cv:CancelledToTitleColorConverter     x:Key="CancelledToColor"/>
+        <cv:IntGreaterThanZeroToVisibilityConverter x:Key="IntGtZeroToVis"/>
+    </Window.Resources>
+
+    <Border Background="White" CornerRadius="12" Margin="20">
+        <Border.Effect>
+            <DropShadowEffect Color="#000000" Opacity="0.16" BlurRadius="32" ShadowDepth="0"/>
+        </Border.Effect>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- ===== Header ===== -->
+            <Border Grid.Row="0" Background="{StaticResource PrimaryBrush}"
+                    CornerRadius="12,12,0,0" Padding="20,14">
+                <DockPanel>
+                    <TextBlock x:Name="HeaderIcon"
+                               DockPanel.Dock="Left"
+                               Text="&#xE768;"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="18" Foreground="White"
+                               VerticalAlignment="Center"
+                               Margin="0,0,10,0"/>
+                    <TextBlock x:Name="HeaderTitle"
+                               Text="正在翻译..."
+                               FontSize="15" FontWeight="SemiBold"
+                               Foreground="White"
+                               VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+
+            <!-- ===== 翻译进行中 ===== -->
+            <StackPanel Grid.Row="1" x:Name="ProgressContent"
+                        VerticalAlignment="Center"
+                        Margin="32,16,32,16">
+
+                <!-- 百分比 -->
+                <TextBlock FontSize="32" FontWeight="Bold"
+                           Foreground="{StaticResource PrimaryBrush}"
+                           HorizontalAlignment="Center"
+                           Margin="0,0,0,12"
+                           Text="{Binding Progress, StringFormat={}{0:F0}%}"/>
+
+                <!-- 进度条 -->
+                <Border Height="8" CornerRadius="4"
+                        Background="#E8E8E8"
+                        Margin="0,0,0,16"
+                        ClipToBounds="True">
+                    <Border Background="{StaticResource PrimaryBrush}"
+                            CornerRadius="4"
+                            HorizontalAlignment="Left"
+                            Width="{Binding Progress, Converter={StaticResource ProgressToWidth}, ConverterParameter=400}"/>
+                </Border>
+
+                <!-- 当前项 -->
+                <TextBlock FontSize="13"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           HorizontalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           Margin="0,0,0,16"
+                           Text="{Binding CurrentItem}"/>
+
+                <!-- 统计 -->
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            Margin="0,0,0,20">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,24,0">
+                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets"
+                                   FontSize="14" Foreground="{StaticResource SuccessBrush}"
+                                   VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock FontSize="14" Foreground="{StaticResource SuccessBrush}"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding SuccessCount}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets"
+                                   FontSize="14" Foreground="{StaticResource DangerBrush}"
+                                   VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock FontSize="14" Foreground="{StaticResource DangerBrush}"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding FailCount}"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 取消 -->
+                <Button Width="120" Height="36"
+                        HorizontalAlignment="Center"
+                        Background="{StaticResource DangerBrush}"
+                        Foreground="White"
+                        BorderThickness="0"
+                        FontSize="14"
+                        Cursor="Hand"
+                        Command="{Binding CancelCommand}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE71A;" FontFamily="Segoe MDL2 Assets"
+                                   FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock Text="取消" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <!-- ===== 翻译完成 ===== -->
+            <StackPanel Grid.Row="1" x:Name="CompletedContent"
+                        VerticalAlignment="Center"
+                        Margin="32,16,32,16"
+                        Visibility="Collapsed">
+
+                <!-- 大图标 -->
+                <TextBlock x:Name="CompletedIcon"
+                           Text="&#xE73E;"
+                           FontFamily="Segoe MDL2 Assets"
+                           FontSize="48"
+                           HorizontalAlignment="Center"
+                           Margin="0,0,0,12"
+                           Foreground="{Binding IsCancelled, Converter={StaticResource CancelledToColor}}"/>
+
+                <TextBlock FontSize="18" FontWeight="Bold"
+                           HorizontalAlignment="Center"
+                           Margin="0,0,0,12"
+                           Text="{Binding IsCancelled, Converter={StaticResource CancelledToTitle}}"
+                           Foreground="{Binding IsCancelled, Converter={StaticResource CancelledToColor}}"/>
+
+                <TextBlock FontSize="13"
+                           HorizontalAlignment="Center"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Margin="0,0,0,20">
+                    <TextBlock.Text>
+                        <MultiBinding StringFormat="成功 {0} 条，失败 {1} 条">
+                            <Binding Path="SuccessCount"/>
+                            <Binding Path="FailCount"/>
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Button Width="130" Height="36"
+                            Background="{StaticResource WarningBrush}" Foreground="White"
+                            BorderThickness="0"
+                            FontSize="14" Cursor="Hand"
+                            Margin="0,0,10,0"
+                            Visibility="{Binding FailCount, Converter={StaticResource IntGtZeroToVis}}"
+                            Click="OnRetryClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets"
+                                       FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="重试失败项" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Width="100" Height="36"
+                            Style="{StaticResource PrimaryButton}"
+                            Click="OnCloseClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="关闭" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

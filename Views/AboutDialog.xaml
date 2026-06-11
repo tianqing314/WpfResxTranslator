@@ -1,0 +1,90 @@
+<Window x:Class="WpfResxTranslator.Views.AboutDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="关于 WPF ResX 多语言翻译器"
+        Width="520" Height="620"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="24">
+
+            <!-- ===== App header ===== -->
+            <Border Background="{StaticResource HeaderBgBrush}"
+                    CornerRadius="8" Padding="16"
+                    Margin="0,0,0,16">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="32"
+                               Foreground="{StaticResource PrimaryBrush}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,12,0"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="WPF ResX 多语言翻译器"
+                                   FontSize="16" FontWeight="Bold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"/>
+                        <TextBlock Text="版本 1.0.0"
+                                   FontSize="12"
+                                   Foreground="{StaticResource TextMutedBrush}"
+                                   Margin="0,2,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ===== 描述 ===== -->
+            <TextBlock TextWrapping="Wrap"
+                       FontSize="13" LineHeight="22"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Margin="0,0,0,20"
+                       Text="本工具用于 WPF 项目的多语言资源文件（.resx）管理，支持扫描项目中的中文文本、导入导出 Excel、调用 AI 模型进行批量翻译。"/>
+
+            <!-- ===== 使用说明 ===== -->
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                <TextBlock Text="&#xE82D;" FontFamily="Segoe MDL2 Assets"
+                           FontSize="15" Foreground="{StaticResource PrimaryBrush}"
+                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Text="使用说明"
+                           FontSize="15" FontWeight="Bold"
+                           Foreground="{StaticResource TextPrimaryBrush}"
+                           VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <StackPanel x:Name="StepsPanel"/>
+
+            <!-- ===== 快捷键 ===== -->
+            <StackPanel Orientation="Horizontal" Margin="0,20,0,10">
+                <TextBlock Text="&#xE765;" FontFamily="Segoe MDL2 Assets"
+                           FontSize="15" Foreground="{StaticResource PrimaryBrush}"
+                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Text="快捷键"
+                           FontSize="15" FontWeight="Bold"
+                           Foreground="{StaticResource TextPrimaryBrush}"
+                           VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <Border BorderBrush="{StaticResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="4"
+                    Margin="0,0,0,20">
+                <Grid x:Name="ShortcutGrid">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="140"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                </Grid>
+            </Border>
+
+            <!-- ===== Footer ===== -->
+            <TextBlock Text="© 2024 WPF ResX Translator"
+                       FontSize="12"
+                       Foreground="#999999"
+                       HorizontalAlignment="Center"
+                       Margin="0,0,0,20"/>
+
+            <!-- ===== Close button ===== -->
+            <Button Content="关闭" Width="120" Height="36"
+                    HorizontalAlignment="Center"
+                    Style="{StaticResource PrimaryButton}"
+                    Click="OnCloseClick"/>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

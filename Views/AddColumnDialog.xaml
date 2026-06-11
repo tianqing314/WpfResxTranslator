@@ -1,0 +1,86 @@
+<Window x:Class="WpfResxTranslator.Views.AddColumnDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="添加语言列"
+        Width="440" Height="260"
+        WindowStartupLocation="CenterOwner"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False">
+
+    <Border Background="White" CornerRadius="12" Margin="16">
+        <Border.Effect>
+            <DropShadowEffect Color="#000000" Opacity="0.16" BlurRadius="32" ShadowDepth="0"/>
+        </Border.Effect>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Border Grid.Row="0" Background="{StaticResource HeaderBgBrush}"
+                    CornerRadius="12,12,0,0" Padding="20,12"
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets"
+                               FontSize="16" Foreground="{StaticResource PrimaryBrush}"
+                               VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock Text="添加语言列"
+                               FontSize="14" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Body -->
+            <StackPanel Grid.Row="1" Margin="20,16,20,16">
+
+                <TextBlock Text="选择语言：" FontSize="13"
+                           Foreground="{StaticResource TextPrimaryBrush}"
+                           Margin="0,0,0,6"/>
+
+                <ComboBox x:Name="LangList"
+                          FontSize="13"
+                          Padding="6,4"
+                          DisplayMemberPath="Name"
+                          Margin="0,0,0,12"
+                          SelectionChanged="OnSelectionChanged"/>
+
+                <TextBlock Text="预览：" FontSize="12"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           Margin="0,0,0,4"/>
+
+                <Border Background="{StaticResource LightBgBrush}"
+                        BorderBrush="{StaticResource BorderLightBrush}" BorderThickness="1"
+                        CornerRadius="4" Padding="10,6"
+                        Margin="0,0,0,16">
+                    <TextBlock x:Name="PreviewText"
+                               FontSize="12"
+                               FontFamily="Cascadia Code, Consolas"
+                               Foreground="{StaticResource PrimaryBrush}"/>
+                </Border>
+
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Right">
+                    <Button Content="取消" Padding="20,6"
+                            Margin="0,0,8,0"
+                            Style="{StaticResource OutlineButton}"
+                            Click="OnCancelClick"/>
+                    <Button Padding="20,6"
+                            Style="{StaticResource PrimaryButton}"
+                            Click="OnConfirmClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets"
+                                       FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="确定" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

@@ -102,6 +102,12 @@ public partial class MainViewModel : ObservableObject
         dialog.ShowDialog();
     }
 
+    [RelayCommand]
+    private void Undo() => HandleUndo();
+
+    [RelayCommand]
+    private void Redo() => HandleRedo();
+
     public void HandleUndo()
     {
         if (UndoStack.Count == 0) return;

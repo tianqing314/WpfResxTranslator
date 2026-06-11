@@ -1,0 +1,235 @@
+<UserControl x:Class="WpfResxTranslator.Views.Step2Panel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cv="clr-namespace:WpfResxTranslator.Converters"
+             xmlns:local="clr-namespace:WpfResxTranslator.Views"
+             mc:Ignorable="d"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             d:DesignWidth="1100" d:DesignHeight="640">
+    <UserControl.Resources>
+        <cv:BoolToVisibilityConverter x:Key="BoolToVis"/>
+        <cv:InvertBoolToVisibilityConverter x:Key="InvertBoolToVis"/>
+        <cv:BoolToBoolConverter x:Key="BoolToBool"/>
+        <cv:InvertBoolConverter x:Key="InvertBool"/>
+        <cv:ModelDisplayConverter x:Key="ModelDisplay"/>
+        <cv:BoolToTestBtnContentConverter x:Key="TestBtnContent"/>
+        <cv:BoolToTestBtnBgConverter x:Key="TestBtnBg"/>
+        <cv:BoolToTestBtnFgConverter x:Key="TestBtnFg"/>
+
+        <!-- Section 标题样式 -->
+        <Style x:Key="SectionHeader" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="0,0,0,6"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+        <Style x:Key="SectionHeaderText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="#555555"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="340"/>
+            <ColumnDefinition Width="24"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ========== 左侧配置面板 ========== -->
+        <Border Grid.Column="0" Background="White" CornerRadius="8" Padding="20">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.12" Color="Gray"/>
+            </Border.Effect>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <!-- 源语言选择 -->
+                    <Border Style="{StaticResource SectionHeader}">
+                        <TextBlock Text="源语言选择" Style="{StaticResource SectionHeaderText}"/>
+                    </Border>
+                    <Border Background="#F0F4F8" CornerRadius="6" Padding="12,10" Margin="0,4,0,20"
+                            BorderBrush="{StaticResource BorderLightBrush}" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets"
+                                       FontSize="14" Foreground="{StaticResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="中文 (zh-CN)　·　源语言固定为中文"
+                                       FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 目标语言及列配置 -->
+                    <Border Style="{StaticResource SectionHeader}">
+                        <TextBlock Text="目标语言及列配置" Style="{StaticResource SectionHeaderText}"/>
+                    </Border>
+                    <TextBlock Text="可选语言来源于 Step 1 中添加的 .xx-XX 列"
+                               FontSize="12" Foreground="#888888" Margin="0,0,0,8" TextWrapping="Wrap"/>
+
+                    <DockPanel Margin="0,0,0,8">
+                        <Button x:Name="AddLangBtn" DockPanel.Dock="Right"
+                                Padding="12,5" Style="{StaticResource PrimaryButton}"
+                                VerticalAlignment="Center"
+                                Command="{Binding AddTargetLanguageCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets"
+                                           FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <TextBlock Text="添加语言" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <ComboBox x:Name="LangComboBox" Margin="0,0,8,0"
+                                  VerticalAlignment="Center" DisplayMemberPath="Name"/>
+                    </DockPanel>
+
+                    <!-- 无可用语言提示 -->
+                    <Border x:Name="NoLangWarning" Background="#FFF8E1"
+                            CornerRadius="4" Padding="10,6" Margin="0,0,0,8" Visibility="Collapsed"
+                            BorderBrush="#FFD54F" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                       Foreground="#B8860B" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="没有可添加的目标语言，请先在 Step 1 中添加语言列"
+                                       FontSize="12" Foreground="#B8860B" TextWrapping="Wrap"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 已选语言标签 -->
+                    <WrapPanel x:Name="LanguageTagsPanel" Margin="0,0,0,8"/>
+
+                    <StackPanel x:Name="AllLangsAddedText" Orientation="Horizontal"
+                                Margin="0,0,0,8" Visibility="Collapsed">
+                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                   Foreground="{StaticResource SuccessBrush}"
+                                   VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <TextBlock Text="已添加所有可用目标列"
+                                   FontSize="12" Foreground="{StaticResource SuccessBrush}"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- 翻译模型配置 -->
+                    <Border Style="{StaticResource SectionHeader}">
+                        <TextBlock Text="翻译模型配置" Style="{StaticResource SectionHeaderText}"/>
+                    </Border>
+
+                    <TextBlock Text="模型" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="ModelCombo" Margin="0,0,0,12" DisplayMemberPath="Display"/>
+
+                    <TextBlock Text="API Key" Style="{StaticResource FieldLabel}"/>
+                    <DockPanel x:Name="ApiKeyContainer" Margin="0,0,0,12">
+                        <Button x:Name="EyeBtn" DockPanel.Dock="Right"
+                                FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                Padding="8,4" Background="Transparent"
+                                BorderThickness="1" BorderBrush="#CCCCCC"
+                                VerticalAlignment="Center" Cursor="Hand"
+                                Click="OnEyeToggle">
+                            <Button.Content>
+                                <TextBlock x:Name="EyeIcon" Text="&#xE7B3;"/>
+                            </Button.Content>
+                        </Button>
+                        <PasswordBox x:Name="ApiKeyBox" Padding="6,5" VerticalAlignment="Center"
+                                     PasswordChanged="OnApiKeyChanged"/>
+                        <TextBox x:Name="ApiKeyTextBox" Padding="6,5" VerticalAlignment="Center"
+                                 Visibility="Collapsed"
+                                 Text="{Binding ApiKey, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"/>
+                    </DockPanel>
+
+                    <TextBlock Text="Endpoint" Style="{StaticResource FieldLabel}"/>
+                    <TextBox Padding="6,5" Margin="0,0,0,12"
+                             Text="{Binding Endpoint, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <!-- 测试连接 -->
+                    <DockPanel Margin="0,0,0,8">
+                        <TextBlock DockPanel.Dock="Right" FontSize="12"
+                                   VerticalAlignment="Center" Margin="8,0,0,0"
+                                   Text="{Binding ConnectionStatus}"/>
+                        <Button Padding="12,5" FontWeight="Medium"
+                                BorderThickness="1" BorderBrush="#CCCCCC"
+                                Command="{Binding TestConnectionCommand}"
+                                Content="{Binding ConnectionStatus, Converter={StaticResource TestBtnContent}}"
+                                Background="{Binding ConnectionStatus, Converter={StaticResource TestBtnBg}}"
+                                Foreground="{Binding ConnectionStatus, Converter={StaticResource TestBtnFg}}"/>
+                    </DockPanel>
+
+                    <!-- 翻译范围 -->
+                    <Border Style="{StaticResource SectionHeader}">
+                        <TextBlock Text="翻译范围" Style="{StaticResource SectionHeaderText}"/>
+                    </Border>
+                    <RadioButton Content="翻译全部行" Margin="0,4" FontSize="13"
+                                 GroupName="TranslateScope"
+                                 IsChecked="{Binding TranslateAll, Mode=TwoWay}"/>
+                    <RadioButton Content="翻译选中行" Margin="0,4,0,8" FontSize="13"
+                                 GroupName="TranslateScope"
+                                 IsChecked="{Binding TranslateAll, Converter={StaticResource BoolToBool}, ConverterParameter=invert, Mode=TwoWay}"/>
+
+                    <!-- 开始翻译 -->
+                    <Button Padding="0,14" FontSize="15"
+                            FontWeight="SemiBold" Background="{StaticResource PrimaryBrush}"
+                            Foreground="White" BorderThickness="0"
+                            HorizontalAlignment="Stretch" Margin="0,16,0,0"
+                            Command="{Binding StartTranslationCommand}">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets"
+                                       FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="开始翻译" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <!-- 取消翻译（仅翻译时可见） -->
+                    <Button Padding="0,10" FontSize="13"
+                            FontWeight="Medium" Background="#E0E0E0" Foreground="#555555"
+                            BorderThickness="0" HorizontalAlignment="Stretch"
+                            Margin="0,8,0,0"
+                            Command="{Binding CancelTranslationCommand}"
+                            Visibility="{Binding IsTranslating, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock Text="&#xE71A;" FontFamily="Segoe MDL2 Assets"
+                                       FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="取消翻译" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- ========== 右侧数据预览 ========== -->
+        <DockPanel Grid.Column="2">
+            <Border DockPanel.Dock="Top" Background="White" Padding="16,12"
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" FontSize="12"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               VerticalAlignment="Center"
+                               Text="{Binding Rows.Count, StringFormat='共 {0} 条'}"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE7C3;" FontFamily="Segoe MDL2 Assets"
+                                   FontSize="14" Foreground="{StaticResource PrimaryBrush}"
+                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="数据预览" FontSize="15" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <DataGrid x:Name="DataGrid"
+                      ItemsSource="{Binding Rows}"
+                      AutoGenerateColumns="False"
+                      CanUserAddRows="False" CanUserDeleteRows="False"
+                      IsReadOnly="True"
+                      SelectionMode="Extended"
+                      GridLinesVisibility="Horizontal"
+                      HeadersVisibility="Column"
+                      BorderBrush="{StaticResource BorderBrush}"
+                      BorderThickness="1" Background="White"
+                      AlternatingRowBackground="{StaticResource ZebraRowBrush}"/>
+        </DockPanel>
+    </Grid>
+</UserControl>
