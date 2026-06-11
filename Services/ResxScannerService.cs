@@ -22,6 +22,9 @@ public class ResxScannerService : IResxScannerService
         {
             var rows = new List<ResxRow>();
 
+            // 查找以 Util.LanguageResources 结尾的类库名作为 Project 名
+            var projectName = FindLanguageResourcesProject(projectPath);
+
             var resxFiles = Directory.EnumerateFiles(projectPath, "*.resx", SearchOption.AllDirectories)
                 .Where(f => !f.Contains(".en-US") && !f.Contains(".ja-JP") && !f.Contains(".ko-KR")
                     && !f.Contains(".fr-FR") && !f.Contains(".de-DE") && !f.Contains(".es-ES")
@@ -37,10 +40,6 @@ public class ResxScannerService : IResxScannerService
                 ct.ThrowIfCancellationRequested();
                 try
                 {
-                    var relativePath = Path.GetRelativePath(projectPath, file);
-                    var dirName = Path.GetDirectoryName(relativePath) ?? "";
-                    var project = dirName.Split(Path.DirectorySeparatorChar).FirstOrDefault() ?? "";
-
                     using var reader = new ResXResourceReader(file);
                     foreach (DictionaryEntry entry in reader)
                     {
@@ -48,8 +47,8 @@ public class ResxScannerService : IResxScannerService
                         {
                             rows.Add(new ResxRow
                             {
-                                Project = project,
-                                File = relativePath,
+                                Project = projectName,
+                                File = @"Resources\Resource",
                                 Key = entry.Key?.ToString() ?? "",
                                 ZhCN = value
                             });
@@ -71,16 +70,12 @@ public class ResxScannerService : IResxScannerService
                     var matches = ChineseRegex.Matches(content);
                     if (matches.Count > 0)
                     {
-                        var relativePath = Path.GetRelativePath(projectPath, file);
-                        var dirName = Path.GetDirectoryName(relativePath) ?? "";
-                        var project = dirName.Split(Path.DirectorySeparatorChar).FirstOrDefault() ?? "";
-
                         foreach (Match match in matches)
                         {
                             rows.Add(new ResxRow
                             {
-                                Project = project,
-                                File = relativePath,
+                                Project = projectName,
+                                File = @"Resources\Resource",
                                 Key = $"XAML_{rows.Count}",
                                 ZhCN = match.Value
                             });
@@ -90,7 +85,55 @@ public class ResxScannerService : IResxScannerService
                 catch { }
             }
 
+            // 去重：按 Key 去重，保留第一个
+            rows = rows.GroupBy(r => r.Key)
+                       .Select(g => g.First())
+                       .ToList();
+
             return rows;
         }, ct);
+    }
+
+    /// <summary>
+    /// 查找以 Util.LanguageResources 结尾的类库名
+    /// </summary>
+    private static string FindLanguageResourcesProject(string projectPath)
+    {
+        try
+        {
+            // 查找 .csproj 文件
+            var csprojFiles = Directory.EnumerateFiles(projectPath, "*.csproj", SearchOption.AllDirectories)
+                .ToList();
+
+            foreach (var csproj in csprojFiles)
+            {
+                var dirName = Path.GetFileName(Path.GetDirectoryName(csproj));
+                if (dirName != null && dirName.EndsWith(".LanguageResources", StringComparison.OrdinalIgnoreCase))
+                {
+                    return dirName;
+                }
+            }
+
+            // 查找 .sln 文件中的项目名
+            var slnFiles = Directory.EnumerateFiles(projectPath, "*.sln", SearchOption.TopDirectoryOnly)
+                .ToList();
+
+            foreach (var sln in slnFiles)
+            {
+                var content = File.ReadAllText(sln);
+                var match = Regex.Match(content, @"Project\(""[^""]+""\)\s*=\s*""([^""]*LanguageResources[^""]*)""");
+                if (match.Success)
+                {
+                    return match.Groups[1].Value;
+                }
+            }
+
+            // 如果没找到，返回目录名
+            return Path.GetFileName(projectPath) ?? "Unknown";
+        }
+        catch
+        {
+            return "Unknown";
+        }
     }
 }

@@ -32,5 +32,7 @@ public partial class ResxRow : ObservableObject
         Translations[langCode] = value;
         if (Translated.Contains(langCode) && oldVal != value)
             Edited.Add(langCode);
+        // 通知 WPF 绑定引擎刷新 DataGrid 中对应的单元格
+        OnPropertyChanged($"Translations[{langCode}]");
     }
 }

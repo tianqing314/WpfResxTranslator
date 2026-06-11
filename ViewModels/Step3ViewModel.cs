@@ -93,6 +93,7 @@ public partial class Step3ViewModel : ObservableObject
             System.Windows.MessageBox.Show($"导出失败: {ex.Message}", "错误",
                 System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
         }
+        await Task.CompletedTask;
     }
 
     [RelayCommand]

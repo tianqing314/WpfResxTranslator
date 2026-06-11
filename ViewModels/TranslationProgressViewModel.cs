@@ -17,11 +17,16 @@ public partial class TranslationProgressViewModel : ObservableObject
     [ObservableProperty] private bool _isCompleted;
 
     public event Action? TranslationCompleted;
+    public event Action? CancelRequested;
 
     public void OnTranslationCompleted() => TranslationCompleted?.Invoke();
 
     [RelayCommand]
-    private void Cancel() => IsCancelled = true;
+    private void Cancel()
+    {
+        IsCancelled = true;
+        CancelRequested?.Invoke();
+    }
 
     public void UpdateProgress(int completed, int total, int success, int fail, string currentItem)
     {
